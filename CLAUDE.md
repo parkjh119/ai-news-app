@@ -17,6 +17,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Next.js 16.5.1과 React 19를 쓰며, 예전 Next.js와 다르다. `AGENTS.md`는 Next.js 코드를 작성하기 전에 `node_modules/next/dist/docs/`의 관련 가이드를 읽도록 요구한다. `next.config.ts`에는 `cacheComponents`와 `partialPrefetching`이 켜져 있고, Tailwind 4는 PostCSS가 아닌 Turbopack 규칙으로 연결되어 있다. 레이아웃은 전역 `LayoutProps<"/">` 타입을 쓴다. 경로 별칭은 `@/*` → `src/*`이다.
 
+## UI 가이드
+
+화면이나 컴포넌트를 만들거나 고치기 전에 [`ui.md`](ui.md)를 읽고 따른다. 색·글자·간격 등 Tailwind 클래스 기준, 대시보드 배치, 상태별 화면, 접근성 기준이 정리되어 있다. 기능 요구사항은 `PRD.md`가 기준이다.
+
 ## 계획된 아키텍처 (PRD.md 기준)
 
 AI 뉴스 카드 앱이다. 사용자가 '뉴스 가져오기'를 누르면 서버가 RSS 피드 두 개(TechCrunch AI, The Verge AI)를 읽어 원문 URL로 중복을 제거하고, 새 기사를 Claude로 한국어 번역·요약·분류한다. 결과는 카드로 보여주고, 사용자는 카드를 자기 노션에 저장할 수 있다.

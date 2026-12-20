@@ -18,7 +18,7 @@ export function SignInModal() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4">
-      <h1 className="text-2xl font-semibold">AI 뉴스</h1>
+      <h1 className="text-2xl font-semibold">AI 뉴스 수집기</h1>
       <p className="text-sm text-gray-500">계속하려면 로그인하세요.</p>
       <SignInButton mode="modal">
         <button className="rounded-md bg-black px-4 py-2 text-white">
