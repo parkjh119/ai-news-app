@@ -5,7 +5,7 @@
 ## 1. 원칙
 
 - **읽기가 먼저다.** 장식보다 제목과 요약이 잘 읽히는 것을 우선한다.
-- **색은 아낀다.** 무채색을 바탕으로 하고, 강조색(indigo)은 주요 동작과 선택 상태에만 쓴다.
+- **색은 아낀다.** 무채색을 바탕으로 하고, 강조색(indigo)은 주요 동작에만 쓴다. 카테고리 구분용 색(§2 카테고리 색)만 예외다.
 - **여백으로 구분한다.** 선과 그림자는 옅게 쓴다.
 - **라이트 모드만 지원한다.** `dark:` 클래스는 쓰지 않는다.
 
@@ -26,6 +26,26 @@
 | 강조 | `bg-indigo-600`, hover `bg-indigo-700`, `text-indigo-700` |
 | 성공(저장됨) | `text-emerald-700`, `bg-emerald-50` |
 | 오류 | `text-red-700`, `bg-red-50` |
+
+### 카테고리 색
+
+카테고리를 한눈에 구분하도록 카테고리마다 고정된 색을 준다. 카테고리 버튼의 색 점과 카드의 카테고리 배지에만 쓴다.
+
+| 순서 | 점 | 배지 |
+|---|---|---|
+| 1 | `bg-sky-500` | `bg-sky-50 text-sky-700` |
+| 2 | `bg-violet-500` | `bg-violet-50 text-violet-700` |
+| 3 | `bg-amber-500` | `bg-amber-50 text-amber-700` |
+| 4 | `bg-rose-500` | `bg-rose-50 text-rose-700` |
+| 5 | `bg-teal-500` | `bg-teal-50 text-teal-700` |
+| 6 | `bg-fuchsia-500` | `bg-fuchsia-50 text-fuchsia-700` |
+| 7 | `bg-orange-500` | `bg-orange-50 text-orange-700` |
+| 8 | `bg-lime-600` | `bg-lime-50 text-lime-700` |
+| 미분류 | `bg-gray-400` | `bg-gray-100 text-gray-600` |
+
+- 색은 **카테고리 ID의 해시**로 고른다. 카테고리를 추가·삭제해도 다른 카테고리의 색이 바뀌지 않는다.
+- '전체'에는 색 점이 없다.
+- 색만으로 구분하지 않는다. 항상 이름을 함께 표시한다.
 
 ### 글자
 
@@ -81,14 +101,18 @@
 - 카테고리가 많으면 줄을 바꾼다(`flex flex-wrap gap-2`). 가로 스크롤은 쓰지 않는다.
 
 ```tsx
-<nav aria-label="카테고리" className="flex flex-wrap items-center gap-2">
+<nav aria-label="카테고리" className="flex flex-wrap items-center gap-2.5">
   {/* 선택됨 */}
-  <button aria-pressed="true" className="rounded-full bg-gray-900 px-4 py-1.5 text-sm font-medium text-white">
-    전체
+  <button aria-pressed="true" className="inline-flex items-center gap-2 rounded-full border border-gray-900 bg-gray-900 py-1.5 pr-2 pl-3.5 text-sm font-medium text-white shadow-sm">
+    <span aria-hidden className="size-2 rounded-full bg-sky-500 ring-2 ring-white/40" />
+    모델·연구
+    <span className="min-w-6 rounded-full bg-white/20 px-1.5 py-0.5 text-center text-xs tabular-nums text-white">12</span>
   </button>
   {/* 선택 안 됨 */}
-  <button aria-pressed="false" className="rounded-full border border-gray-200 bg-white px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100">
-    모델·연구
+  <button aria-pressed="false" className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1.5 pr-2 pl-3.5 text-sm font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50">
+    <span aria-hidden className="size-2 rounded-full bg-violet-500" />
+    제품·서비스
+    <span className="min-w-6 rounded-full bg-gray-100 px-1.5 py-0.5 text-center text-xs tabular-nums text-gray-600">8</span>
   </button>
   {/* 추가 */}
   <button className="rounded-full border border-dashed border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-500 hover:border-indigo-400 hover:text-indigo-700">
@@ -96,6 +120,10 @@
   </button>
 </nav>
 ```
+
+- 각 버튼은 **색 점 + 이름 + 기사 수**로 이루어진다. 기사 수는 현재 가져온 기사 기준이다.
+- 선택된 버튼은 진한 배경(`bg-gray-900`)에 흰 글씨로 채우고 `shadow-sm`을 준다. 선택 안 된 버튼은 흰 배경에 옅은 테두리다.
+- 색 점은 §2 카테고리 색을 따른다. '전체'는 점이 없고, '미분류'는 회색 점이다.
 
 ### 3.3 뉴스 카드 목록
 
@@ -106,7 +134,7 @@
 
 위에서부터 다음 순서로 배치한다.
 
-1. 카테고리 배지, 출처, 게시일
+1. 카테고리 배지(카테고리 색, §2), 출처, 게시일
 2. 한국어 제목 (최대 2줄, `line-clamp-2`)
 3. 한국어 요약 (최대 4줄, `line-clamp-4`)
 4. 하단: '원문 보기' 링크(왼쪽), 'Notion 저장' 버튼(오른쪽)
@@ -114,7 +142,7 @@
 ```tsx
 <article className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
   <div className="flex items-center gap-2 text-xs text-gray-500">
-    <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">모델·연구</span>
+    <span className="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700">모델·연구</span>
     <span>TechCrunch</span>
     <time dateTime="2026-12-20">2026.12.20</time>
   </div>
@@ -176,6 +204,6 @@
 
 ## 7. 접근성
 
-- 카테고리 선택 상태는 `aria-pressed`로 알린다. 색에만 의존하지 않는다.
+- 카테고리 선택 상태는 `aria-pressed`로 알린다. 색에만 의존하지 않는다. 카테고리 색은 보조 수단이며 이름을 항상 함께 표시한다.
 - 진행 상황과 결과 메시지는 `aria-live="polite"` 영역에 표시한다.
 - 새 창으로 여는 링크에는 `rel="noopener noreferrer"`를 붙인다.
