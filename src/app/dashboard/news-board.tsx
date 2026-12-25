@@ -28,6 +28,24 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 const ALL = "all";
 const UNCATEGORIZED = "none";
 
+const PAGE_SIZE = 9;
+
+// 현재 페이지 주변만 보여주고 나머지는 말줄임(null)으로 줄인다. 예: 1 … 4 5 6 … 12
+function pageItems(current: number, total: number): (number | null)[] {
+  const pages = new Set(
+    [1, total, current - 1, current, current + 1].filter(
+      (p) => p >= 1 && p <= total,
+    ),
+  );
+  const sorted = [...pages].sort((a, b) => a - b);
+  const items: (number | null)[] = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) items.push(null);
+    items.push(p);
+  });
+  return items;
+}
+
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
 
@@ -39,6 +57,7 @@ export function NewsBoard({
   articles: Article[];
 }) {
   const [selected, setSelected] = useState(ALL);
+  const [requestedPage, setRequestedPage] = useState(1);
 
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const filters = [
@@ -52,6 +71,16 @@ export function NewsBoard({
     (a) => selected === ALL || (a.categoryId ?? UNCATEGORIZED) === selected,
   );
 
+  // 기사가 줄어든 경우(새로고침, 카테고리 변경 등)에도 범위를 벗어나지 않게 한다.
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const page = Math.min(requestedPage, totalPages);
+  const pageArticles = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  function goToPage(next: number) {
+    setRequestedPage(next);
+    window.scrollTo({ top: 0 });
+  }
+
   return (
     <>
       <nav aria-label="카테고리" className="flex flex-wrap items-center gap-2">
@@ -60,7 +89,10 @@ export function NewsBoard({
             key={filter.id}
             type="button"
             aria-pressed={selected === filter.id}
-            onClick={() => setSelected(filter.id)}
+            onClick={() => {
+              setSelected(filter.id);
+              setRequestedPage(1);
+            }}
             className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-medium ${focusRing} ${
               selected === filter.id
                 ? "border-gray-900 bg-gray-900 text-white"
@@ -88,17 +120,85 @@ export function NewsBoard({
             : "이 카테고리의 뉴스가 없습니다."}
         </p>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {visible.map((article) => (
-            <NewsCard
-              key={article.id}
-              article={article}
-              category={names.get(article.categoryId ?? "") ?? "미분류"}
+        <>
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {pageArticles.map((article) => (
+              <NewsCard
+                key={article.id}
+                article={article}
+                category={names.get(article.categoryId ?? "") ?? "미분류"}
+              />
+            ))}
+          </div>
+          {totalPages > 1 && (
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onChange={goToPage}
             />
-          ))}
-        </div>
+          )}
+        </>
       )}
     </>
+  );
+}
+
+function Pagination({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) {
+  const base = `rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+  const idle = "cursor-pointer border-gray-200 bg-white text-gray-700 hover:bg-gray-100";
+
+  return (
+    <nav
+      aria-label="페이지"
+      className="mt-8 flex flex-wrap items-center justify-center gap-2"
+    >
+      <button
+        type="button"
+        disabled={page === 1}
+        onClick={() => onChange(page - 1)}
+        className={`${base} ${idle}`}
+      >
+        이전
+      </button>
+      {pageItems(page, totalPages).map((item, i) =>
+        item === null ? (
+          <span key={`gap-${i}`} aria-hidden className="px-1 text-gray-500">
+            …
+          </span>
+        ) : (
+          <button
+            key={item}
+            type="button"
+            aria-label={`${item}페이지`}
+            aria-current={item === page ? "page" : undefined}
+            onClick={() => onChange(item)}
+            className={`${base} min-w-9 ${
+              item === page
+                ? "border-gray-900 bg-gray-900 text-white"
+                : idle
+            }`}
+          >
+            {item}
+          </button>
+        ),
+      )}
+      <button
+        type="button"
+        disabled={page === totalPages}
+        onClick={() => onChange(page + 1)}
+        className={`${base} ${idle}`}
+      >
+        다음
+      </button>
+    </nav>
   );
 }
 
