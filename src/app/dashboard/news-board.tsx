@@ -46,6 +46,26 @@ function pageItems(current: number, total: number): (number | null)[] {
   return items;
 }
 
+// 카테고리마다 고정된 색을 준다. (ID 해시로 고르므로 추가·삭제해도 색이 바뀌지 않는다)
+const PALETTE = [
+  { dot: "bg-sky-500", badge: "bg-sky-50 text-sky-700" },
+  { dot: "bg-violet-500", badge: "bg-violet-50 text-violet-700" },
+  { dot: "bg-amber-500", badge: "bg-amber-50 text-amber-700" },
+  { dot: "bg-rose-500", badge: "bg-rose-50 text-rose-700" },
+  { dot: "bg-teal-500", badge: "bg-teal-50 text-teal-700" },
+  { dot: "bg-fuchsia-500", badge: "bg-fuchsia-50 text-fuchsia-700" },
+  { dot: "bg-orange-500", badge: "bg-orange-50 text-orange-700" },
+  { dot: "bg-lime-600", badge: "bg-lime-50 text-lime-700" },
+];
+const NEUTRAL = { dot: "bg-gray-400", badge: "bg-gray-100 text-gray-600" };
+
+function colorOf(id: string | null) {
+  if (!id) return NEUTRAL;
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETTE[hash % PALETTE.length];
+}
+
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
 
@@ -60,11 +80,15 @@ export function NewsBoard({
   const [requestedPage, setRequestedPage] = useState(1);
 
   const names = new Map(categories.map((c) => [c.id, c.name]));
+  const countOf = (id: string) =>
+    id === ALL
+      ? articles.length
+      : articles.filter((a) => (a.categoryId ?? UNCATEGORIZED) === id).length;
   const filters = [
-    { id: ALL, name: "전체" },
-    ...categories,
+    { id: ALL, name: "전체", dot: null as string | null },
+    ...categories.map((c) => ({ ...c, dot: colorOf(c.id).dot })),
     ...(articles.some((a) => a.categoryId === null)
-      ? [{ id: UNCATEGORIZED, name: "미분류" }]
+      ? [{ id: UNCATEGORIZED, name: "미분류", dot: NEUTRAL.dot }]
       : []),
   ];
   const visible = articles.filter(
@@ -83,25 +107,41 @@ export function NewsBoard({
 
   return (
     <>
-      <nav aria-label="카테고리" className="flex flex-wrap items-center gap-2">
-        {filters.map((filter) => (
-          <button
-            key={filter.id}
-            type="button"
-            aria-pressed={selected === filter.id}
-            onClick={() => {
-              setSelected(filter.id);
-              setRequestedPage(1);
-            }}
-            className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-medium ${focusRing} ${
-              selected === filter.id
-                ? "border-gray-900 bg-gray-900 text-white"
-                : "border-gray-200 bg-white text-gray-700 hover:bg-gray-100"
-            }`}
-          >
-            {filter.name}
-          </button>
-        ))}
+      <nav aria-label="카테고리" className="flex flex-wrap items-center gap-2.5">
+        {filters.map((filter) => {
+          const active = selected === filter.id;
+          return (
+            <button
+              key={filter.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setSelected(filter.id);
+                setRequestedPage(1);
+              }}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-2 pl-3.5 text-sm font-medium transition-colors ${focusRing} ${
+                active
+                  ? "border-gray-900 bg-gray-900 text-white shadow-sm"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+              }`}
+            >
+              {filter.dot && (
+                <span
+                  aria-hidden
+                  className={`size-2 rounded-full ${filter.dot} ${active ? "ring-2 ring-white/40" : ""}`}
+                />
+              )}
+              {filter.name}
+              <span
+                className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums ${
+                  active ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
+                }`}
+              >
+                {countOf(filter.id)}
+              </span>
+            </button>
+          );
+        })}
         {/* 카테고리 관리 기능은 아직 구현 전이다. */}
         <button
           type="button"
@@ -127,6 +167,7 @@ export function NewsBoard({
                 key={article.id}
                 article={article}
                 category={names.get(article.categoryId ?? "") ?? "미분류"}
+                color={colorOf(article.categoryId).badge}
               />
             ))}
           </div>
@@ -205,14 +246,16 @@ function Pagination({
 function NewsCard({
   article,
   category,
+  color,
 }: {
   article: Article;
   category: string;
+  color: string;
 }) {
   return (
     <article className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-        <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+        <span className={`rounded-full px-2 py-0.5 font-medium ${color}`}>
           {category}
         </span>
         <span>{SOURCE_NAMES[article.source]}</span>

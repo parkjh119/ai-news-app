@@ -49,16 +49,39 @@ export function FetchNewsButton() {
       }
 
       const failed: string[] = data.failedSources ?? [];
+      setWaitSec(COOLDOWN_MS / 1000);
+
+      // 번역·요약·분류를 몇 건씩 나눠 반복 처리한다. 진행이 없으면 멈춘다.
+      let remaining = 1;
+      let processFailed = false;
+      while (remaining > 0) {
+        setNotice({ kind: "ok", text: "번역·요약·분류 중…" });
+        const pr = await fetch("/api/news/process", { method: "POST" });
+        if (!pr.ok) {
+          processFailed = true;
+          break;
+        }
+        const p = await pr.json();
+        remaining = p.remaining;
+        startRefresh(() => router.refresh());
+        if (p.translated + p.classified === 0) {
+          processFailed = remaining > 0;
+          break;
+        }
+      }
+
       setNotice({
-        kind: failed.length > 0 ? "error" : "ok",
+        kind: failed.length > 0 || processFailed ? "error" : "ok",
         text:
           `새 기사 ${data.inserted}건을 저장했습니다.` +
           (data.skipped > 0 ? ` (이미 있는 기사 ${data.skipped}건 제외)` : "") +
           (failed.length > 0
             ? ` ${failed.map((s) => SOURCE_NAMES[s] ?? s).join(", ")}은(는) 가져오지 못했습니다.`
+            : "") +
+          (processFailed
+            ? " 일부 기사의 번역·분류가 끝나지 않았습니다. 다음에 가져올 때 다시 시도합니다."
             : ""),
       });
-      setWaitSec(COOLDOWN_MS / 1000);
       startRefresh(() => router.refresh());
     } catch {
       setNotice({
