@@ -3,11 +3,21 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { articles, categories, userArticles } from "@/db/schema";
+import { FetchNewsButton } from "./fetch-news-button";
 import { NewsBoard } from "./news-board";
+
+// 번역 전 기사는 RSS 원문 요약을 임시로 보여준다. (카드 4줄에 맞는 길이)
+const SUMMARY_PREVIEW_LENGTH = 300;
+
+function previewSummary(text: string) {
+  return text.length > SUMMARY_PREVIEW_LENGTH
+    ? `${text.slice(0, SUMMARY_PREVIEW_LENGTH).trimEnd()}…`
+    : text;
+}
 
 export const metadata: Metadata = {
   title: "AI 뉴스 수집기",
@@ -20,15 +30,7 @@ export default function DashboardPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <h1 className="text-lg font-bold text-gray-900">AI 뉴스 수집기</h1>
           <div className="flex items-center gap-3">
-            {/* 수집 기능은 아직 구현 전이다. */}
-            <button
-              type="button"
-              disabled
-              title="준비 중"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              뉴스 가져오기
-            </button>
+            <FetchNewsButton />
             <Suspense>
               <UserButton />
             </Suspense>
@@ -61,8 +63,10 @@ async function News() {
         id: articles.id,
         url: articles.url,
         source: articles.source,
-        title: articles.titleKo,
-        summary: articles.summaryKo,
+        titleKo: articles.titleKo,
+        originalTitle: articles.originalTitle,
+        summaryKo: articles.summaryKo,
+        rssContent: articles.rssContent,
         publishedAt: articles.publishedAt,
         categoryId: userArticles.categoryId,
         notionPageId: userArticles.notionPageId,
@@ -75,18 +79,28 @@ async function News() {
           eq(userArticles.userId, userId),
         ),
       )
-      // 번역·요약이 끝난 기사만 보여준다.
-      .where(and(isNotNull(articles.titleKo), isNotNull(articles.summaryKo)))
       .orderBy(desc(articles.publishedAt)),
   ]);
 
   return (
     <NewsBoard
       categories={categoryRows}
-      articles={articleRows.map(({ notionPageId, ...article }) => ({
-        ...article,
-        saved: notionPageId !== null,
-      }))}
+      articles={articleRows.map(
+        ({
+          titleKo,
+          originalTitle,
+          summaryKo,
+          rssContent,
+          notionPageId,
+          ...article
+        }) => ({
+          ...article,
+          // Claude 번역·요약을 붙이기 전까지는 원문 제목과 RSS 요약으로 대체한다.
+          title: titleKo ?? originalTitle,
+          summary: summaryKo ?? previewSummary(rssContent),
+          saved: notionPageId !== null,
+        }),
+      )}
     />
   );
 }
