@@ -14,12 +14,25 @@ export type NotionArticle = {
   publishedAt: Date;
 };
 
-async function notion<T>(path: string, body?: unknown): Promise<T> {
+class NotionError extends Error {
+  status: number;
+
+  constructor(status: number, detail: string) {
+    super(`노션 API 오류 ${status}: ${detail}`);
+    this.status = status;
+  }
+}
+
+async function notion<T>(
+  path: string,
+  body?: unknown,
+  method = body ? "POST" : "GET",
+): Promise<T> {
   const token = process.env.NOTION_API_KEY;
   if (!token) throw new Error("NOTION_API_KEY가 설정되지 않았습니다.");
 
   const res = await fetch(`${API}${path}`, {
-    method: body ? "POST" : "GET",
+    method,
     headers: {
       Authorization: `Bearer ${token}`,
       "Notion-Version": NOTION_VERSION,
@@ -29,7 +42,7 @@ async function notion<T>(path: string, body?: unknown): Promise<T> {
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) {
-    throw new Error(`노션 API 오류 ${res.status}: ${await res.text()}`);
+    throw new NotionError(res.status, await res.text());
   }
   return res.json() as Promise<T>;
 }
@@ -91,4 +104,17 @@ export function saveArticleToNotion(article: NotionArticle) {
     inFlight.set(article.url, pending);
   }
   return pending;
+}
+
+// 페이지를 휴지통으로 보낸다. 노션에서 이미 지운 페이지면 그대로 성공으로 본다.
+export async function trashNotionPage(pageId: string) {
+  try {
+    await notion(`/pages/${pageId}`, { in_trash: true }, "PATCH");
+  } catch (error) {
+    if (!(error instanceof NotionError)) throw error;
+    if (error.status === 404) return;
+
+    const page = await notion<{ in_trash: boolean }>(`/pages/${pageId}`);
+    if (!page.in_trash) throw error;
+  }
 }

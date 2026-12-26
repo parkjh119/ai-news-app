@@ -1,10 +1,10 @@
 import { auth } from "@clerk/nextjs/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
 import { articles, categories, userArticles } from "@/db/schema";
-import { saveArticleToNotion } from "@/lib/notion/save-article";
+import { saveArticleToNotion, trashNotionPage } from "@/lib/notion/save-article";
 
 export const maxDuration = 60;
 
@@ -70,5 +70,55 @@ export async function POST(
   } catch (error) {
     console.error("노션 저장 실패", id, error);
     return Response.json({ error: "save_failed" }, { status: 500 });
+  }
+}
+
+// 저장 취소: 노션 페이지를 휴지통으로 보내고 저장 기록을 지운다.
+export async function DELETE(
+  _request: Request,
+  { params }: RouteContext<"/api/news/[id]/save">,
+) {
+  const { userId } = await auth();
+  if (!userId) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) {
+    return Response.json({ error: "not_found" }, { status: 404 });
+  }
+
+  const ownRow = and(
+    eq(userArticles.userId, userId),
+    eq(userArticles.articleId, id),
+  );
+
+  try {
+    const [row] = await db
+      .select({ notionPageId: userArticles.notionPageId })
+      .from(userArticles)
+      .where(ownRow);
+
+    if (row?.notionPageId) {
+      // 같은 페이지를 저장한 다른 사용자가 있으면 내 저장 기록만 지운다.
+      const others = await db
+        .select({ articleId: userArticles.articleId })
+        .from(userArticles)
+        .where(
+          and(
+            eq(userArticles.notionPageId, row.notionPageId),
+            ne(userArticles.userId, userId),
+          ),
+        )
+        .limit(1);
+      if (others.length === 0) await trashNotionPage(row.notionPageId);
+
+      await db.update(userArticles).set({ notionPageId: null }).where(ownRow);
+    }
+
+    return Response.json({ saved: false });
+  } catch (error) {
+    console.error("노션 삭제 실패", id, error);
+    return Response.json({ error: "delete_failed" }, { status: 500 });
   }
 }
