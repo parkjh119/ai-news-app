@@ -13,6 +13,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run lint` — ESLint (flat config, `eslint.config.mjs`)
 - 테스트 러너는 설정되어 있지 않다.
 
+## 커스텀 명령
+
+- `/news-workflow <브랜치-이름>` — 새 기능 브랜치 생성부터 main 병합까지의 개발 흐름. 정의 파일은 `.claude/commands/news-workflow.md`다.
+  1. 현재 브랜치와 작업 트리를 확인하고, main이 아니면 경고한다.
+  2. 브랜치를 만든다. 이름을 생략하면 기능 설명을 받아 영어 소문자·하이픈 이름을 제안하고 확인받는다.
+  3. 기술 스택과 컨벤션을 안내하고, "완료" 또는 "done" 입력을 기다린다.
+  4. 변경 파일을 보여 주고 한국어 커밋 메시지를 제안해, 확인받은 뒤 커밋하고 main에 `--no-ff`로 병합한다.
+  5. 브랜치명, 변경 파일, 커밋 메시지, 병합 시각, 다음 추천 작업을 요약한다.
+
 ## Next.js 버전 주의사항
 
 Next.js 16.5.1과 React 19를 쓰며, 예전 Next.js와 다르다. `AGENTS.md`는 Next.js 코드를 작성하기 전에 `node_modules/next/dist/docs/`의 관련 가이드를 읽도록 요구한다. `next.config.ts`에는 `cacheComponents`와 `partialPrefetching`이 켜져 있고, Tailwind 4는 PostCSS가 아닌 Turbopack 규칙으로 연결되어 있다. 레이아웃은 전역 `LayoutProps<"/">` 타입을 쓴다. 경로 별칭은 `@/*` → `src/*`이다.
