@@ -70,6 +70,7 @@ async function News() {
         publishedAt: articles.publishedAt,
         categoryId: userArticles.categoryId,
         notionPageId: userArticles.notionPageId,
+        assignedUserId: userArticles.userId,
       })
       .from(articles)
       .leftJoin(
@@ -92,6 +93,7 @@ async function News() {
           summaryKo,
           rssContent,
           notionPageId,
+          assignedUserId,
           ...article
         }) => ({
           ...article,
@@ -99,6 +101,8 @@ async function News() {
           title: titleKo ?? originalTitle,
           summary: summaryKo ?? previewSummary(rssContent),
           saved: notionPageId !== null,
+          // 번역과 분류가 끝나야 노션에 저장할 수 있다.
+          savable: titleKo !== null && summaryKo !== null && assignedUserId !== null,
         }),
       )}
     />
