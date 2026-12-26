@@ -13,7 +13,10 @@ type Article = {
   publishedAt: Date;
   categoryId: string | null;
   saved: boolean;
+  savable: boolean;
 };
+
+type SaveState = "saving" | "saved" | "error";
 
 const SOURCE_NAMES = { techcrunch: "TechCrunch", theverge: "The Verge" };
 
@@ -78,6 +81,21 @@ export function NewsBoard({
 }) {
   const [selected, setSelected] = useState(ALL);
   const [requestedPage, setRequestedPage] = useState(1);
+  // 필터나 페이지를 바꿔도 저장 상태가 남도록 카드가 아닌 여기에 둔다.
+  const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
+
+  async function saveArticle(id: string) {
+    const setState = (state: SaveState) =>
+      setSaveStates((states) => ({ ...states, [id]: state }));
+
+    setState("saving");
+    try {
+      const res = await fetch(`/api/news/${id}/save`, { method: "POST" });
+      setState(res.ok ? "saved" : "error");
+    } catch {
+      setState("error");
+    }
+  }
 
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const countOf = (id: string) =>
@@ -168,6 +186,10 @@ export function NewsBoard({
                 article={article}
                 category={names.get(article.categoryId ?? "") ?? "미분류"}
                 color={colorOf(article.categoryId).badge}
+                saveState={
+                  article.saved ? "saved" : saveStates[article.id]
+                }
+                onSave={() => saveArticle(article.id)}
               />
             ))}
           </div>
@@ -247,10 +269,14 @@ function NewsCard({
   article,
   category,
   color,
+  saveState,
+  onSave,
 }: {
   article: Article;
   category: string;
   color: string;
+  saveState: SaveState | undefined;
+  onSave: () => void;
 }) {
   return (
     <article className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
@@ -269,7 +295,11 @@ function NewsCard({
       <p className="mt-2 line-clamp-4 text-[15px] leading-7 text-gray-700">
         {article.summary}
       </p>
-      <div className="mt-auto flex items-center justify-between pt-4">
+      <p role="status" className="mt-auto pt-2 text-xs text-red-700">
+        {saveState === "error" &&
+          "노션에 저장하지 못했습니다. 다시 시도해 주세요."}
+      </p>
+      <div className="flex items-center justify-between pt-2">
         <a
           href={article.url}
           target="_blank"
@@ -278,19 +308,27 @@ function NewsCard({
         >
           원문 보기 ↗
         </a>
-        {article.saved ? (
-          <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700">
-            저장됨 ✓
-          </span>
-        ) : (
-          // 노션 저장 기능은 아직 구현 전이다.
+        {saveState === "saved" ? (
           <button
             type="button"
             disabled
-            title="준비 중"
-            className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-emerald-50 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700"
           >
-            Notion 저장
+            저장됨 ✓
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={!article.savable || saveState === "saving"}
+            title={
+              article.savable
+                ? undefined
+                : "번역·분류가 끝나면 저장할 수 있습니다."
+            }
+            className={`cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+          >
+            {saveState === "saving" ? "저장 중…" : "뉴스 저장"}
           </button>
         )}
       </div>

@@ -137,7 +137,7 @@
 1. 카테고리 배지(카테고리 색, §2), 출처, 게시일
 2. 한국어 제목 (최대 2줄, `line-clamp-2`)
 3. 한국어 요약 (최대 4줄, `line-clamp-4`)
-4. 하단: '원문 보기' 링크(왼쪽), 'Notion 저장' 버튼(오른쪽)
+4. 하단: '원문 보기' 링크(왼쪽), '뉴스 저장' 버튼(오른쪽)
 
 ```tsx
 <article className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
@@ -153,7 +153,7 @@
       원문 보기 ↗
     </a>
     <button className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100">
-      Notion 저장
+      뉴스 저장
     </button>
   </div>
 </article>
@@ -166,7 +166,7 @@
 | 종류 | 용도 | 클래스 |
 |---|---|---|
 | 주요 | 뉴스 가져오기, 대화상자의 저장 | `rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700` |
-| 보조 | Notion 저장, 취소, 다시 분류 | `rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100` |
+| 보조 | 뉴스 저장, 취소, 다시 분류 | `rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100` |
 | 위험 | 카테고리 삭제 | `rounded-lg px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50` |
 
 카드 안의 버튼은 `px-3 py-1.5`로 작게 쓴다.
