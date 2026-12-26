@@ -87,6 +87,9 @@ export function NewsBoard({
 }) {
   const [selected, setSelected] = useState(ALL);
   const [requestedPage, setRequestedPage] = useState(1);
+  // 입력 중인 값(keyword)과 [검색]·Enter로 확정한 검색어(query)를 나눈다.
+  const [keyword, setKeyword] = useState("");
+  const [query, setQuery] = useState("");
   // 필터나 페이지를 바꿔도 저장 상태가 남도록 카드가 아닌 여기에 둔다.
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
 
@@ -108,10 +111,21 @@ export function NewsBoard({
   }
 
   const names = new Map(categories.map((c) => [c.id, c.name]));
+  // 제목이나 요약에 검색어가 들어 있는 기사만 남긴다. (영문 대소문자는 무시)
+  const needle = query.toLowerCase();
+  const matched = articles.filter((a) =>
+    [a.title, a.summary].some((text) => text?.toLowerCase().includes(needle)),
+  );
   const countOf = (id: string) =>
     id === ALL
-      ? articles.length
-      : articles.filter((a) => (a.categoryId ?? UNCATEGORIZED) === id).length;
+      ? matched.length
+      : matched.filter((a) => (a.categoryId ?? UNCATEGORIZED) === id).length;
+
+  function search(next: string) {
+    setQuery(next.trim());
+    setRequestedPage(1);
+  }
+
   const filters = [
     { id: ALL, name: "전체", dot: null as string | null },
     ...categories.map((c) => ({ ...c, dot: colorOf(c.id).dot })),
@@ -119,7 +133,7 @@ export function NewsBoard({
       ? [{ id: UNCATEGORIZED, name: "미분류", dot: NEUTRAL.dot }]
       : []),
   ];
-  const visible = articles.filter(
+  const visible = matched.filter(
     (a) => selected === ALL || (a.categoryId ?? UNCATEGORIZED) === selected,
   );
 
@@ -135,61 +149,97 @@ export function NewsBoard({
 
   return (
     <>
-      <nav aria-label="카테고리" className="flex flex-wrap items-center gap-2.5">
-        {filters.map((filter) => {
-          const active = selected === filter.id;
-          return (
-            <button
-              key={filter.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setSelected(filter.id);
-                setRequestedPage(1);
-              }}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-2 pl-3.5 text-sm font-medium transition-colors ${focusRing} ${
-                active
-                  ? "border-gray-900 bg-gray-900 text-white shadow-sm"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
-              }`}
-            >
-              {filter.dot && (
-                <span
-                  aria-hidden
-                  className={`size-2 rounded-full ${filter.dot} ${active ? "ring-2 ring-white/40" : ""}`}
-                />
-              )}
-              {filter.name}
-              <span
-                className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums ${
-                  active ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
+      {/* 검색창은 카테고리 줄의 오른쪽 끝에 두고, 좁은 화면에서는 아래로 내린다. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <nav aria-label="카테고리" className="flex flex-1 flex-wrap items-center gap-2.5">
+          {filters.map((filter) => {
+            const active = selected === filter.id;
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setSelected(filter.id);
+                  setRequestedPage(1);
+                }}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-2 pl-3.5 text-sm font-medium transition-colors ${focusRing} ${
+                  active
+                    ? "border-gray-900 bg-gray-900 text-white shadow-sm"
+                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
                 }`}
               >
-                {countOf(filter.id)}
-              </span>
-            </button>
-          );
-        })}
-        {/* 카테고리 관리 기능은 아직 구현 전이다. */}
-        <button
-          type="button"
-          disabled
-          title="준비 중"
-          className="rounded-full border border-dashed border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-500 disabled:cursor-not-allowed disabled:opacity-50"
+                {filter.dot && (
+                  <span
+                    aria-hidden
+                    className={`size-2 rounded-full ${filter.dot} ${active ? "ring-2 ring-white/40" : ""}`}
+                  />
+                )}
+                {filter.name}
+                <span
+                  className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums ${
+                    active ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {countOf(filter.id)}
+                </span>
+              </button>
+            );
+          })}
+          {/* 카테고리 관리 기능은 아직 구현 전이다. */}
+          <button
+            type="button"
+            disabled
+            title="준비 중"
+            className="rounded-full border border-dashed border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            + 카테고리 추가
+          </button>
+        </nav>
+
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            search(keyword);
+          }}
+          className="flex w-full gap-2 sm:ml-auto sm:w-72"
         >
-          + 카테고리 추가
-        </button>
-      </nav>
+          <input
+            type="search"
+            value={keyword}
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              // 검색어를 모두 지우면 바로 전체 목록으로 돌아간다.
+              if (e.target.value === "") search("");
+            }}
+            aria-label="뉴스 검색어"
+            placeholder="제목·요약에서 검색"
+            className={`min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 ${focusRing}`}
+          />
+          <button
+            type="submit"
+            className={`cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 ${focusRing}`}
+          >
+            검색
+          </button>
+        </form>
+      </div>
+      <p aria-live="polite" className="mt-2 text-right text-xs text-gray-500">
+        {query && `'${query}' 검색 결과 ${visible.length}건`}
+      </p>
 
       {visible.length === 0 ? (
         <p className="mt-6 py-16 text-center text-sm text-gray-500">
           {articles.length === 0
             ? "아직 가져온 뉴스가 없습니다."
-            : "이 카테고리의 뉴스가 없습니다."}
+            : query
+              ? "검색 결과가 없습니다."
+              : "이 카테고리의 뉴스가 없습니다."}
         </p>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {pageArticles.map((article) => (
               <NewsCard
                 key={article.id}
