@@ -16,7 +16,13 @@ type Article = {
   savable: boolean;
 };
 
-type SaveState = "saving" | "saved" | "error";
+type SaveState =
+  | "unsaved"
+  | "saving"
+  | "saveError"
+  | "saved"
+  | "deleting"
+  | "deleteError";
 
 const SOURCE_NAMES = { techcrunch: "TechCrunch", theverge: "The Verge" };
 
@@ -84,16 +90,20 @@ export function NewsBoard({
   // 필터나 페이지를 바꿔도 저장 상태가 남도록 카드가 아닌 여기에 둔다.
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
 
-  async function saveArticle(id: string) {
+  // 저장되지 않은 기사는 저장하고, 저장된 기사는 노션에서 삭제한다.
+  async function toggleSave(id: string, saved: boolean) {
     const setState = (state: SaveState) =>
       setSaveStates((states) => ({ ...states, [id]: state }));
+    const failed = saved ? "deleteError" : "saveError";
 
-    setState("saving");
+    setState(saved ? "deleting" : "saving");
     try {
-      const res = await fetch(`/api/news/${id}/save`, { method: "POST" });
-      setState(res.ok ? "saved" : "error");
+      const res = await fetch(`/api/news/${id}/save`, {
+        method: saved ? "DELETE" : "POST",
+      });
+      setState(res.ok ? (saved ? "unsaved" : "saved") : failed);
     } catch {
-      setState("error");
+      setState(failed);
     }
   }
 
@@ -187,9 +197,10 @@ export function NewsBoard({
                 category={names.get(article.categoryId ?? "") ?? "미분류"}
                 color={colorOf(article.categoryId).badge}
                 saveState={
-                  article.saved ? "saved" : saveStates[article.id]
+                  saveStates[article.id] ??
+                  (article.saved ? "saved" : "unsaved")
                 }
-                onSave={() => saveArticle(article.id)}
+                onToggleSave={(saved) => toggleSave(article.id, saved)}
               />
             ))}
           </div>
@@ -270,14 +281,15 @@ function NewsCard({
   category,
   color,
   saveState,
-  onSave,
+  onToggleSave,
 }: {
   article: Article;
   category: string;
   color: string;
-  saveState: SaveState | undefined;
-  onSave: () => void;
+  saveState: SaveState;
+  onToggleSave: (saved: boolean) => void;
 }) {
+  const saved = ["saved", "deleting", "deleteError"].includes(saveState);
   return (
     <article className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
@@ -296,8 +308,10 @@ function NewsCard({
         {article.summary}
       </p>
       <p role="status" className="mt-auto pt-2 text-xs text-red-700">
-        {saveState === "error" &&
+        {saveState === "saveError" &&
           "노션에 저장하지 못했습니다. 다시 시도해 주세요."}
+        {saveState === "deleteError" &&
+          "노션에서 삭제하지 못했습니다. 다시 시도해 주세요."}
       </p>
       <div className="flex items-center justify-between pt-2">
         <a
@@ -308,18 +322,20 @@ function NewsCard({
         >
           원문 보기 ↗
         </a>
-        {saveState === "saved" ? (
+        {saved ? (
           <button
             type="button"
-            disabled
-            className="rounded-lg border border-emerald-50 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700"
+            onClick={() => onToggleSave(true)}
+            disabled={saveState === "deleting"}
+            title="다시 누르면 노션에서 삭제합니다."
+            className={`cursor-pointer rounded-lg border border-emerald-50 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:border-emerald-200 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
           >
-            저장됨 ✓
+            {saveState === "deleting" ? "삭제 중…" : "저장됨 ✓"}
           </button>
         ) : (
           <button
             type="button"
-            onClick={onSave}
+            onClick={() => onToggleSave(false)}
             disabled={!article.savable || saveState === "saving"}
             title={
               article.savable
