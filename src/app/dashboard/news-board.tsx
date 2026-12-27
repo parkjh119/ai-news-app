@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Category = { id: string; name: string };
 
@@ -88,6 +89,7 @@ export function NewsBoard({
   categories: Category[];
   articles: Article[];
 }) {
+  const router = useRouter();
   const [selected, setSelected] = useState(ALL);
   const [requestedPage, setRequestedPage] = useState(1);
   // 입력 중인 값(keyword)과 [검색]·Enter로 확정한 검색어(query)를 나눈다.
@@ -108,6 +110,8 @@ export function NewsBoard({
     try {
       const res = await fetch(`/api/news/${id}`, { method: "DELETE" });
       setState(res.ok ? "removed" : "removeError");
+      // 상단의 뉴스 총 개수 배지를 다시 계산한다.
+      if (res.ok) router.refresh();
     } catch {
       setState("removeError");
     }
@@ -146,13 +150,12 @@ export function NewsBoard({
     setRequestedPage(1);
   }
 
+  // 기사가 0건인 카테고리는 숨긴다. '전체'와 선택 중인 카테고리는 남겨 둔다.
   const filters = [
     { id: ALL, name: "전체", dot: null as string | null },
     ...categories.map((c) => ({ ...c, dot: colorOf(c.id).dot })),
-    ...(articles.some((a) => a.categoryId === null)
-      ? [{ id: UNCATEGORIZED, name: "미분류", dot: NEUTRAL.dot }]
-      : []),
-  ];
+    { id: UNCATEGORIZED, name: "미분류", dot: NEUTRAL.dot },
+  ].filter((f) => f.id === ALL || f.id === selected || countOf(f.id) > 0);
   const visible = matched.filter(
     (a) => selected === ALL || (a.categoryId ?? UNCATEGORIZED) === selected,
   );
@@ -183,10 +186,10 @@ export function NewsBoard({
                   setSelected(filter.id);
                   setRequestedPage(1);
                 }}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-2 pl-3.5 text-sm font-medium transition-colors ${focusRing} ${
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-2 pl-3.5 text-sm font-medium transition active:scale-95 ${focusRing} ${
                   active
                     ? "border-gray-900 bg-gray-900 text-white shadow-sm"
-                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+                    : "border-gray-200 bg-white text-gray-700 shadow-sm hover:-translate-y-px hover:border-gray-300 hover:shadow"
                 }`}
               >
                 {filter.dot && (
@@ -223,7 +226,7 @@ export function NewsBoard({
             e.preventDefault();
             search(keyword);
           }}
-          className="flex w-full gap-2 sm:ml-auto sm:w-72"
+          className="flex w-full items-center gap-1 rounded-full border border-gray-200 bg-white p-1 shadow-sm focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 sm:ml-auto sm:w-72"
         >
           <input
             type="search"
@@ -235,11 +238,11 @@ export function NewsBoard({
             }}
             aria-label="뉴스 검색어"
             placeholder="제목·요약에서 검색"
-            className={`min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 ${focusRing}`}
+            className={`min-w-0 flex-1 rounded-full bg-transparent px-3 py-1 text-sm text-gray-900 ${focusRing}`}
           />
           <button
             type="submit"
-            className={`cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 ${focusRing}`}
+            className={`cursor-pointer rounded-full bg-gray-900 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-gray-700 active:scale-95 ${focusRing}`}
           >
             검색
           </button>
@@ -298,8 +301,8 @@ function Pagination({
   totalPages: number;
   onChange: (page: number) => void;
 }) {
-  const base = `rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
-  const idle = "cursor-pointer border-gray-200 bg-white text-gray-700 hover:bg-gray-100";
+  const base = `h-9 rounded-full border px-3.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+  const idle = "cursor-pointer border-gray-200 bg-white text-gray-700 shadow-sm transition hover:border-gray-300 hover:bg-gray-50 active:scale-95";
 
   return (
     <nav
@@ -389,7 +392,7 @@ function NewsCard({
           }
           aria-label={`뉴스 삭제: ${article.title}`}
           title="뉴스 삭제"
-          className={`-mt-2 -mr-2 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+          className={`-mt-2 -mr-2 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-400 transition hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
         >
           <span aria-hidden>✕</span>
         </button>
@@ -408,12 +411,12 @@ function NewsCard({
         {removeState === "removeError" &&
           " 뉴스를 삭제하지 못했습니다. 다시 시도해 주세요."}
       </p>
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex items-center justify-between border-t border-gray-100 pt-3">
         <a
           href={article.url}
           target="_blank"
           rel="noopener noreferrer"
-          className={`text-sm font-medium text-gray-500 hover:text-gray-900 ${focusRing}`}
+          className={`-ml-3 rounded-full px-3 py-1.5 text-sm font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 ${focusRing}`}
         >
           원문 보기 ↗
         </a>
@@ -423,7 +426,7 @@ function NewsCard({
             onClick={() => onToggleSave(true)}
             disabled={saveState === "deleting"}
             title="다시 누르면 노션에서 삭제합니다."
-            className={`cursor-pointer rounded-lg border border-emerald-50 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:border-emerald-200 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+            className={`cursor-pointer rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1.5 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
           >
             {saveState === "deleting" ? "삭제 중…" : "저장됨 ✓"}
           </button>
@@ -437,7 +440,7 @@ function NewsCard({
                 ? undefined
                 : "번역·분류가 끝나면 저장할 수 있습니다."
             }
-            className={`cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+            className={`cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-sm font-medium text-gray-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
           >
             {saveState === "saving" ? "저장 중…" : "뉴스 저장"}
           </button>
