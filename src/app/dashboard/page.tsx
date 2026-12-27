@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { articles, categories, userArticles } from "@/db/schema";
@@ -26,9 +26,19 @@ export const metadata: Metadata = {
 export default function DashboardPage() {
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
+      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <h1 className="text-lg font-bold text-gray-900">AI 뉴스 수집기</h1>
+          {/* 좁은 화면에서는 버튼과 겹치지 않도록 배지를 제목 아래에 둔다. */}
+          <div className="flex flex-col items-start sm:flex-row sm:items-center sm:gap-3">
+            <h1 className="text-lg font-bold text-gray-900">AI 뉴스 수집기</h1>
+            <Suspense
+              fallback={
+                <div className="h-6 w-24 animate-pulse rounded-full bg-gray-200" />
+              }
+            >
+              <NewsCount />
+            </Suspense>
+          </div>
           <div className="flex items-center gap-3">
             <FetchNewsButton />
             <Suspense>
@@ -43,6 +53,20 @@ export default function DashboardPage() {
         </Suspense>
       </main>
     </>
+  );
+}
+
+// 수집된 뉴스 총 개수. 카테고리·검색 조건과 상관없이 DB의 전체 기사를 센다.
+async function NewsCount() {
+  const { userId } = await auth();
+  if (!userId) return null;
+
+  const [{ total }] = await db.select({ total: count() }).from(articles);
+
+  return (
+    <p className="whitespace-nowrap rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">
+      <span className="tabular-nums">총 {total}개의 뉴스</span>
+    </p>
   );
 }
 

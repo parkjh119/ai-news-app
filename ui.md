@@ -61,7 +61,7 @@
 
 ### 모양과 간격
 
-- 모서리: 카드 `rounded-xl`, 버튼 `rounded-lg`, 카테고리 `rounded-full`
+- 모서리: 카드 `rounded-xl`, 버튼·카테고리·검색창 `rounded-full`, 대화상자의 버튼·입력란 `rounded-lg`
 - 그림자: 카드 `shadow-sm`, hover `shadow-md`
 - 간격: 카드 안쪽 `p-5`, 카드 사이 `gap-4`, 영역 사이 `mt-6`
 - 본문 최대 너비: `max-w-6xl mx-auto px-4 sm:px-6`
@@ -72,7 +72,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ AI 뉴스 수집기                  [뉴스 가져오기]   (프로필) │  헤더
+│ AI 뉴스 수집기 (총 20개의 뉴스)  [뉴스 가져오기]  (프로필) │  헤더
 ├──────────────────────────────────────────────────────────┤
 │ (전체) (모델·연구) (제품·서비스) … (미분류) (+ 카테고리 추가) │  카테고리 바
 │                                                          │
@@ -87,7 +87,7 @@
 
 ### 3.1 헤더
 
-- 왼쪽: 앱 이름. 오른쪽: '뉴스 가져오기' 버튼과 Clerk `<UserButton />`.
+- 왼쪽: 앱 이름과 그 우측의 뉴스 총 개수 배지("총 N개의 뉴스", DB의 전체 기사 수). 좁은 화면에서는 배지를 앱 이름 아래에 둔다. 오른쪽: '뉴스 가져오기' 버튼과 Clerk `<UserButton />`.
 - 클래스: `sticky top-0 z-10 border-b border-gray-200 bg-white`, 내부는 `flex h-16 items-center justify-between`
 
 ### 3.2 카테고리 바
@@ -96,7 +96,7 @@
 
 - 순서: **전체 → 사용자 카테고리(최신순) → 미분류 → + 카테고리 추가**
 - '전체'가 기본 선택이며, 한 번에 하나만 선택한다.
-- '미분류'는 해당 기사가 있을 때만 보인다.
+- 기사가 0건인 카테고리('미분류' 포함)는 숨긴다. 검색 중에는 검색 결과 기준이다. '전체'와 선택 중인 카테고리는 0건이어도 남긴다.
 - '+ 카테고리 추가'는 **항상 목록의 맨 끝**에 둔다. 필터가 아니라 동작이므로 점선 테두리로 구분한다.
 - 카테고리가 많으면 줄을 바꾼다(`flex flex-wrap gap-2`). 가로 스크롤은 쓰지 않는다.
 
@@ -127,7 +127,7 @@
 
 ### 3.3 검색창
 
-카테고리 바와 같은 줄의 오른쪽 끝에 둔다(`sm:w-72`). 좁은 화면에서는 카테고리 바 아래에 전체 너비로 둔다. 입력란과 '검색' 버튼(보조 버튼)으로 이루어진다.
+카테고리 바와 같은 줄의 오른쪽 끝에 둔다(`sm:w-72`). 좁은 화면에서는 카테고리 바 아래에 전체 너비로 둔다. 입력란과 '검색' 버튼(`bg-gray-900`)을 하나의 `rounded-full` 테두리 안에 둔다.
 
 - '검색' 버튼을 누르거나 Enter를 치면 검색한다. 입력하는 동안에는 검색하지 않는다.
 - 제목과 요약에서 찾으며 영문 대소문자는 구분하지 않는다. 선택한 카테고리와 함께 적용한다.
@@ -174,11 +174,11 @@
 
 | 종류 | 용도 | 클래스 |
 |---|---|---|
-| 주요 | 뉴스 가져오기, 대화상자의 저장 | `rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700` |
-| 보조 | 뉴스 저장, 취소, 다시 분류 | `rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100` |
+| 주요 | 뉴스 가져오기, 대화상자의 저장 | `rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700` (새로고침 아이콘, 진행 중 `animate-spin`) |
+| 보조 | 뉴스 저장, 취소, 다시 분류 | `rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50` |
 | 위험 | 카테고리 삭제 | `rounded-lg px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50` |
 
-카드 안의 버튼은 `px-3 py-1.5`로 작게 쓴다.
+카드 안의 버튼은 `px-4 py-1.5`로 작게 쓰고, '뉴스 저장'은 hover 때 옅은 indigo로 바꾼다. 누르면 살짝 줄어든다(`transition active:scale-95`).
 
 모든 버튼과 링크에 공통으로 적용한다.
 
