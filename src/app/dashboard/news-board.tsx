@@ -78,9 +78,12 @@ function colorOf(id: string | null) {
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
 
+// 뉴스 삭제(X 버튼) 진행 상태
+type RemoveState = "removing" | "removeError" | "removed";
+
 export function NewsBoard({
   categories,
-  articles,
+  articles: allArticles,
 }: {
   categories: Category[];
   articles: Article[];
@@ -92,6 +95,23 @@ export function NewsBoard({
   const [query, setQuery] = useState("");
   // 필터나 페이지를 바꿔도 저장 상태가 남도록 카드가 아닌 여기에 둔다.
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
+
+  const [removeStates, setRemoveStates] = useState<Record<string, RemoveState>>({});
+  // 삭제한 기사는 새로고침 없이 바로 목록에서 뺀다.
+  const articles = allArticles.filter((a) => removeStates[a.id] !== "removed");
+
+  async function removeArticle(id: string) {
+    const setState = (state: RemoveState) =>
+      setRemoveStates((states) => ({ ...states, [id]: state }));
+
+    setState("removing");
+    try {
+      const res = await fetch(`/api/news/${id}`, { method: "DELETE" });
+      setState(res.ok ? "removed" : "removeError");
+    } catch {
+      setState("removeError");
+    }
+  }
 
   // 저장되지 않은 기사는 저장하고, 저장된 기사는 노션에서 삭제한다.
   async function toggleSave(id: string, saved: boolean) {
@@ -251,6 +271,8 @@ export function NewsBoard({
                   (article.saved ? "saved" : "unsaved")
                 }
                 onToggleSave={(saved) => toggleSave(article.id, saved)}
+                removeState={removeStates[article.id]}
+                onRemove={() => removeArticle(article.id)}
               />
             ))}
           </div>
@@ -332,24 +354,45 @@ function NewsCard({
   color,
   saveState,
   onToggleSave,
+  removeState,
+  onRemove,
 }: {
   article: Article;
   category: string;
   color: string;
   saveState: SaveState;
   onToggleSave: (saved: boolean) => void;
+  removeState?: RemoveState;
+  onRemove: () => void;
 }) {
   const saved = ["saved", "deleting", "deleteError"].includes(saveState);
   return (
     <article className="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-        <span className={`rounded-full px-2 py-0.5 font-medium ${color}`}>
-          {category}
-        </span>
-        <span>{SOURCE_NAMES[article.source]}</span>
-        <time dateTime={article.publishedAt.toISOString()}>
-          {dateFormat.format(article.publishedAt)}
-        </time>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+          <span className={`rounded-full px-2 py-0.5 font-medium ${color}`}>
+            {category}
+          </span>
+          <span>{SOURCE_NAMES[article.source]}</span>
+          <time dateTime={article.publishedAt.toISOString()}>
+            {dateFormat.format(article.publishedAt)}
+          </time>
+        </div>
+        <button
+          type="button"
+          onClick={onRemove}
+          // 노션 저장·저장 취소 중에는 삭제하지 않는다.
+          disabled={
+            removeState === "removing" ||
+            saveState === "saving" ||
+            saveState === "deleting"
+          }
+          aria-label={`뉴스 삭제: ${article.title}`}
+          title="뉴스 삭제"
+          className={`-mt-2 -mr-2 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+        >
+          <span aria-hidden>✕</span>
+        </button>
       </div>
       <h2 className="mt-3 line-clamp-2 text-lg font-semibold leading-snug text-gray-900">
         {article.title}
@@ -362,6 +405,8 @@ function NewsCard({
           "노션에 저장하지 못했습니다. 다시 시도해 주세요."}
         {saveState === "deleteError" &&
           "노션에서 삭제하지 못했습니다. 다시 시도해 주세요."}
+        {removeState === "removeError" &&
+          " 뉴스를 삭제하지 못했습니다. 다시 시도해 주세요."}
       </p>
       <div className="flex items-center justify-between pt-2">
         <a
