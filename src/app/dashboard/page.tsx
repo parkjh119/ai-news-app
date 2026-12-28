@@ -126,25 +126,58 @@ async function News() {
           summary: summaryKo ?? previewSummary(rssContent),
           saved: notionPageId !== null,
           // 번역과 분류가 끝나야 노션에 저장할 수 있다.
-          savable: titleKo !== null && summaryKo !== null && assignedUserId !== null,
+          savable:
+            titleKo !== null && summaryKo !== null && assignedUserId !== null,
         }),
       )}
     />
   );
 }
 
+// 뉴스 카드와 같은 배치의 자리표시자를 6개 보여준다.
 function Skeleton() {
   return (
     <div
-      aria-label="불러오는 중"
+      role="status"
       className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
     >
+      <span className="sr-only">뉴스를 불러오는 중입니다.</span>
       {Array.from({ length: 6 }, (_, i) => (
-        <div
-          key={i}
-          className="h-64 animate-pulse rounded-xl border border-gray-200 bg-white"
-        />
+        <SkeletonCard key={i} />
       ))}
+    </div>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <div
+      aria-hidden
+      className="animate-pulse rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+    >
+      {/* 카테고리 배지, 출처, 게시일 */}
+      <div className="flex items-center gap-2">
+        <div className="h-5 w-16 rounded-full bg-gray-200" />
+        <div className="h-3 w-20 rounded bg-gray-100" />
+        <div className="h-3 w-16 rounded bg-gray-100" />
+      </div>
+      {/* 제목 2줄 */}
+      <div className="mt-4 space-y-2">
+        <div className="h-5 w-full rounded bg-gray-200" />
+        <div className="h-5 w-2/3 rounded bg-gray-200" />
+      </div>
+      {/* 요약 4줄 */}
+      <div className="mt-4 space-y-3">
+        <div className="h-4 w-full rounded bg-gray-100" />
+        <div className="h-4 w-full rounded bg-gray-100" />
+        <div className="h-4 w-5/6 rounded bg-gray-100" />
+        <div className="h-4 w-1/2 rounded bg-gray-100" />
+      </div>
+      {/* 원문 보기, 뉴스 저장 */}
+      <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-3">
+        <div className="h-4 w-16 rounded bg-gray-100" />
+        <div className="h-8 w-24 rounded-full bg-gray-200" />
+      </div>
     </div>
   );
 }
